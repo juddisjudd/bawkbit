@@ -297,8 +297,13 @@ impl TorrentList {
             Some(error) => format!("{}: {error}", state_label(t.state)).into(),
             None => state_label(t.state).into(),
         };
+        let seeds = if t.seeds > 0 || t.swarm_seeds.is_some() {
+            format::seeds(t.seeds, t.swarm_seeds)
+        } else {
+            String::new()
+        };
         let peers = if t.peers > 0 {
-            format!("{}/{}", t.seeds, t.peers)
+            t.peers.to_string()
         } else {
             String::new()
         };
@@ -371,6 +376,7 @@ impl TorrentList {
             .child(cell(format::speed(t.up), 88., p.text))
             .child(cell(format::eta(t.eta), 70., p.text_weak))
             .child(cell(format::ratio(t.ratio), 48., p.text_weak))
+            .child(cell(seeds, 76., p.text_weak))
             .child(cell(peers, 56., p.text_weak))
     }
 
@@ -424,6 +430,12 @@ impl TorrentList {
                 None,
                 Some(IconName::Share2),
                 Some(48.),
+            ))
+            .child(column(
+                Column::Seeds,
+                None,
+                Some(IconName::Sprout),
+                Some(76.),
             ))
             .child(column(
                 Column::Peers,
@@ -498,6 +510,10 @@ fn compare(column: Column, a: &Torrent, b: &Torrent) -> Ordering {
         Column::Up => a.up.cmp(&b.up),
         Column::Eta => a.eta.unwrap_or(u64::MAX).cmp(&b.eta.unwrap_or(u64::MAX)),
         Column::Ratio => a.ratio.total_cmp(&b.ratio),
+        Column::Seeds => {
+            let seeds = |t: &Torrent| (t.swarm_seeds.unwrap_or(t.seeds), t.seeds);
+            seeds(a).cmp(&seeds(b))
+        }
         Column::Peers => a.peers.cmp(&b.peers),
         Column::Added => a.added.cmp(&b.added),
     }

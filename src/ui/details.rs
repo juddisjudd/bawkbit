@@ -370,7 +370,7 @@ impl DetailsView {
                     .child(kit::stat("ratio", format::ratio(t.ratio), p))
                     .child(kit::stat(
                         "seeds / peers",
-                        format!("{} / {}", t.seeds, t.peers),
+                        format!("{} / {}", format::seeds(t.seeds, t.swarm_seeds), t.peers),
                         p,
                     ))
                     .child(kit::stat("pieces", nonblank(pieces_text), p))

@@ -207,6 +207,7 @@ mod tests {
             ratio: 0.0,
             peers: 0,
             seeds: 0,
+            swarm_seeds: None,
             category: Some("linux".into()),
             tags: vec!["iso".into()],
             added: 0,

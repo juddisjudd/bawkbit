@@ -7,7 +7,7 @@
   import Trash from '@lucide/svelte/icons/trash-2'
   import X from '@lucide/svelte/icons/x'
   import type { Torrent } from '$lib/api'
-  import { bytes, eta, percent, ratio, speed } from '$lib/format'
+  import { bytes, eta, percent, ratio, seeds, speed } from '$lib/format'
   import { openTorrentMenu } from '$lib/menus'
   import { app, type SortKey } from '$lib/state.svelte'
   import { barColor, isRunning, looks } from '$lib/states'
@@ -39,6 +39,7 @@
     { key: 'up', label: '↑', title: 'upload speed' },
     { key: 'eta', label: 'eta', title: 'time left' },
     { key: 'ratio', label: 'ratio', title: 'uploaded ÷ downloaded' },
+    { key: 'seeds', label: 'seeds', title: 'connected seeds, with the whole swarm in brackets' },
     { key: 'peers', label: 'peers', title: 'connected peers' }
   ]
 
@@ -241,7 +242,8 @@
                 <span class="c num u" role="gridcell">{speed(t.up)}</span>
                 <span class="c num muted" role="gridcell">{eta(t.eta)}</span>
                 <span class="c num muted" role="gridcell">{t.size ? ratio(t.ratio) : ''}</span>
-                <span class="c num muted" role="gridcell" title="{t.seeds} seeds of {t.peers} peers">{t.peers || ''}</span>
+                <span class="c num muted" role="gridcell">{t.seeds || t.swarm_seeds !== null ? seeds(t.seeds, t.swarm_seeds) : ''}</span>
+                <span class="c num muted" role="gridcell">{t.peers || ''}</span>
               {/if}
             </div>
           {/each}
@@ -316,7 +318,7 @@
   .head,
   .row {
     display: grid;
-    grid-template-columns: 34px minmax(0, 1fr) 76px 52px 84px 84px 62px 48px 46px;
+    grid-template-columns: 34px minmax(0, 1fr) 76px 52px 84px 84px 62px 48px 76px 46px;
     align-items: center;
     padding-right: 12px;
   }

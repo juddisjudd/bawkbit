@@ -10,7 +10,7 @@
   import X from '@lucide/svelte/icons/x'
   import type { Component } from 'svelte'
   import { api, type Details, type TrackerReport, type TrackerStatus } from '$lib/api'
-  import { bytes, count, date, eta, percent, ratio, speed, splitPath } from '$lib/format'
+  import { bytes, count, date, eta, percent, ratio, seeds, speed, splitPath } from '$lib/format'
   import { app, type DetailsTab } from '$lib/state.svelte'
   import { isRunning, looks } from '$lib/states'
   import PieceMap from './PieceMap.svelte'
@@ -290,7 +290,7 @@
             {/if}
             {#if torrent.no_upload}<div><dt>upload</dt><dd>off</dd></div>{/if}
             <div><dt>uploaded</dt><dd class="num">{bytes(torrent.uploaded)} <span class="muted">· ratio {ratio(torrent.ratio)}</span></dd></div>
-            <div><dt>peers</dt><dd class="num">{torrent.peers} <span class="muted">· {torrent.seeds} seeding</span></dd></div>
+            <div><dt>peers</dt><dd class="num">{torrent.peers} <span class="muted">· {seeds(torrent.seeds, torrent.swarm_seeds)} seeding</span></dd></div>
             <div><dt>added</dt><dd>{date(torrent.added)}</dd></div>
             {#if torrent.completed}<div><dt>finished</dt><dd>{date(torrent.completed)}</dd></div>{/if}
             {#if shown && shown.pieces}<div><dt>pieces</dt><dd class="num">{count(shown.pieces)} × {bytes(shown.piece_size)}</dd></div>{/if}

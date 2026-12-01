@@ -50,6 +50,7 @@ icon_assets!(
         Settings,
         Share2,
         SlidersHorizontal,
+        Sprout,
         Tag,
         Trash,
         Turtle,

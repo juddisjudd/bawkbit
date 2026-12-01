@@ -47,6 +47,9 @@ pub struct Torrent {
     pub ratio: f32,
     pub peers: u32,
     pub seeds: u32,
+    /// Seeders in the whole swarm, from the trackers; `None` until one answers.
+    #[serde(default)]
+    pub swarm_seeds: Option<u32>,
     pub category: Option<String>,
     pub tags: Vec<String>,
     pub added: i64,

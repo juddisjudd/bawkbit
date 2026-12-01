@@ -66,6 +66,13 @@ pub fn percent(fraction: f32) -> String {
     }
 }
 
+pub fn seeds(connected: u32, swarm: Option<u32>) -> String {
+    match swarm {
+        Some(swarm) => format!("{connected} ({swarm})"),
+        None => connected.to_string(),
+    }
+}
+
 pub fn count(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
@@ -181,6 +188,12 @@ mod tests {
         assert_eq!(age(Some(0), 3 * 86_400), "3d");
         assert_eq!(age(Some(0), 70 * 86_400), "2mo");
         assert_eq!(age(Some(0), 800 * 86_400), "2y");
+    }
+
+    #[test]
+    fn seeds_show_the_swarm_once_a_tracker_reports_it() {
+        assert_eq!(seeds(12, None), "12");
+        assert_eq!(seeds(12, Some(340)), "12 (340)");
     }
 
     #[test]

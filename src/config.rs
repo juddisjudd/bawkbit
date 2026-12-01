@@ -14,6 +14,7 @@ pub enum Column {
     Up,
     Eta,
     Ratio,
+    Seeds,
     Peers,
     #[default]
     Added,

@@ -45,6 +45,10 @@ export function count(n: number): string {
   return n.toLocaleString('en-US')
 }
 
+export function seeds(connected: number, swarm: number | null): string {
+  return swarm === null ? `${connected}` : `${connected} (${swarm})`
+}
+
 export function date(unix: number | null): string {
   if (!unix) return ''
   const d = new Date(unix * 1000)

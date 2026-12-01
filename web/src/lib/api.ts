@@ -27,6 +27,8 @@ export interface Torrent {
   ratio: number
   peers: number
   seeds: number
+  /** Seeders in the whole swarm, from the trackers; null until one answers. */
+  swarm_seeds: number | null
   category: string | null
   tags: string[]
   added: number

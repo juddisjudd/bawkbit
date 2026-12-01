@@ -1574,6 +1574,7 @@ impl Core {
         let mut ops = Vec::new();
         let mut finished = Vec::new();
         let mut queue: Vec<(i64, usize, bool)> = Vec::new();
+        let session = self.session();
 
         let limited = &store.category_limits;
         live.groups
@@ -1637,6 +1638,11 @@ impl Core {
                     )
                 })
                 .unwrap_or_default();
+            let swarm_seeds = stats
+                .live
+                .as_ref()
+                .and_then(|_| reported_seeds(&session.tracker_status(handle.info_hash())))
+                .map(|reported| reported.max(seeds));
             let state = match stats.state {
                 TorrentStatsState::Initializing { .. } => State::Checking,
                 TorrentStatsState::Live if stats.finished => State::Seeding,
@@ -1698,6 +1704,7 @@ impl Core {
                 ratio,
                 peers,
                 seeds,
+                swarm_seeds,
                 category: entry.category.clone(),
                 tags: entry.tags.clone(),
                 added: entry.added,
@@ -1992,6 +1999,14 @@ fn within(at: Option<std::time::SystemTime>, now: std::time::SystemTime, span: D
 }
 
 /// Failing for a while and never answered since the torrent started; one that answered before may only be down.
+fn reported_seeds<K>(statuses: &HashMap<K, librqbit::TrackerStatus>) -> Option<u32> {
+    statuses
+        .values()
+        .filter(|status| status.state == librqbit::TrackerState::Working)
+        .filter_map(|status| status.seeders)
+        .max()
+}
+
 fn is_dead(status: &librqbit::TrackerStatus, now: std::time::SystemTime) -> bool {
     status.state == librqbit::TrackerState::Failing
         && status.last_success.is_none()
@@ -2117,6 +2132,7 @@ fn pending_row(pending: &Pending) -> Torrent {
         ratio: 0.0,
         peers: 0,
         seeds: 0,
+        swarm_seeds: None,
         category: pending.category.clone(),
         tags: pending.tags.clone(),
         added: pending.added,
@@ -2695,6 +2711,25 @@ mod tests {
         };
         assert!(!is_dead(&few_tries, now));
         assert!(!is_dead(&librqbit::TrackerStatus::default(), now));
+    }
+
+    #[test]
+    fn the_swarm_has_as_many_seeds_as_the_best_working_tracker_says() {
+        let tracker = |state, seeders| librqbit::TrackerStatus {
+            state,
+            seeders,
+            ..Default::default()
+        };
+        let working = librqbit::TrackerState::Working;
+        let statuses = HashMap::from([
+            ("a", tracker(working, Some(40))),
+            ("b", tracker(working, Some(340))),
+            ("c", tracker(librqbit::TrackerState::Failing, Some(9000))),
+            ("d", tracker(working, None)),
+        ]);
+        assert_eq!(reported_seeds(&statuses), Some(340));
+        let failing = HashMap::from([("c", tracker(librqbit::TrackerState::Failing, Some(9)))]);
+        assert_eq!(reported_seeds(&failing), None);
     }
 
     fn announced(bytes: &[u8]) -> Vec<String> {

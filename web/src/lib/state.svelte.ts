@@ -5,7 +5,7 @@ import { COMPARE_RESULTS, parseRefine, refines, type SearchSortKey } from './sea
 import { isRunning } from './states'
 
 export type StatusFilter = 'all' | 'downloading' | 'seeding' | 'done' | 'paused' | 'active' | 'error'
-export type SortKey = 'name' | 'size' | 'progress' | 'down' | 'up' | 'eta' | 'ratio' | 'peers' | 'added'
+export type SortKey = 'name' | 'size' | 'progress' | 'down' | 'up' | 'eta' | 'ratio' | 'seeds' | 'peers' | 'added'
 export type ThemeChoice = 'system' | 'dark' | 'light'
 export type DetailsTab = 'overview' | 'files' | 'peers' | 'trackers'
 export type View = 'list' | 'search' | 'rss' | 'settings'
@@ -80,6 +80,7 @@ const COMPARE: Record<SortKey, (a: Torrent, b: Torrent) => number> = {
   up: (a, b) => a.up - b.up,
   eta: (a, b) => (a.eta ?? Infinity) - (b.eta ?? Infinity),
   ratio: (a, b) => a.ratio - b.ratio,
+  seeds: (a, b) => (a.swarm_seeds ?? a.seeds) - (b.swarm_seeds ?? b.seeds) || a.seeds - b.seeds,
   peers: (a, b) => a.peers - b.peers,
   added: (a, b) => a.added - b.added
 }
