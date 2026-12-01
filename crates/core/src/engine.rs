@@ -2828,6 +2828,49 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_quiet_seeder_that_keeps_us_choked_stays_connected() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let root = tempfile::tempdir().unwrap();
+        let (_, bytes) = shared_file(root.path(), "quiet").await;
+        let info_hash = librqbit::torrent_from_bytes(&bytes).unwrap().info_hash;
+        let downloads = root.path().join("leech");
+        let core = start_core(&root.path().join("home"), &downloads, |_| {}).await;
+        let id = add_file(&core, bytes, &downloads, false).await;
+        wait_until(&core, &id, "a live torrent", |t| t.state == State::Stalled).await;
+        let port = core.snapshot().totals.port.expect("the core listens");
+
+        let mut seeder = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        let mut handshake = vec![19u8];
+        handshake.extend_from_slice(b"BitTorrent protocol");
+        handshake.extend_from_slice(&[0; 8]);
+        handshake.extend_from_slice(&info_hash.0);
+        handshake.extend_from_slice(b"-QS0001-quietseeder1");
+        seeder.write_all(&handshake).await.unwrap();
+        let mut reply = [0u8; 68];
+        seeder.read_exact(&mut reply).await.unwrap();
+        let all_three_pieces = [0, 0, 0, 2, 5, 0b1110_0000];
+        seeder.write_all(&all_three_pieces).await.unwrap();
+
+        wait_until(&core, &id, "a connected seeder", |t| t.seeds == 1).await;
+        let quiet_until = Instant::now() + Duration::from_secs(13);
+        while Instant::now() < quiet_until {
+            let snapshot = core.snapshot();
+            let seeds = snapshot
+                .torrents
+                .iter()
+                .find(|t| t.id == id)
+                .map(|t| t.seeds);
+            assert_eq!(seeds, Some(1), "the quiet seeder was dropped");
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        drop(seeder);
+        core.shutdown().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn each_details_part_fills_only_its_own_lists() {
         let root = tempfile::tempdir().unwrap();
         let (folder, bytes) = shared_file(root.path(), "parts").await;

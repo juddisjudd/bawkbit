@@ -12,6 +12,7 @@ The changes:
 - A rate limit always lets at least 128 KiB through at once. Before, a limit below one request (16 KiB/s) failed every request and dropped the peer.
 - The session keeps what each tracker of each torrent last said: `Session::tracker_status`. bawkbit shows it and uses it to find dead trackers.
 - Each peer's stats say how many of the torrent's pieces it has: `PeerStats::have_pieces`. bawkbit shows it as the peer's progress.
+- A connected peer can stay silent for 150 seconds while we wait for nothing from it. Before, any peer silent for 10 seconds was dropped, so seeders that kept us choked were cut and then retried only after a growing wait. The 10-second limit still applies while we wait for pieces we asked for.
 
 ## librqbit-tracker-comms
 

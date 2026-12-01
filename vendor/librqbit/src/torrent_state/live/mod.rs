@@ -1159,6 +1159,11 @@ impl PeerConnectionHandler for &'_ PeerHandler {
         Ok(())
     }
 
+    fn is_waiting_for_data(&self) -> bool {
+        self.requested_inflight_count()
+            .is_some_and(|requested| requested > 0)
+    }
+
     fn on_uploaded_bytes(&self, bytes: u32) {
         self.counters
             .uploaded_bytes

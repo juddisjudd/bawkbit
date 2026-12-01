@@ -55,7 +55,13 @@ pub trait PeerConnectionHandler {
     fn client_name_and_version(&self) -> &str {
         crate::client_name_and_version()
     }
+    fn is_waiting_for_data(&self) -> bool {
+        true
+    }
 }
+
+// Longer than the two-minute keep-alive interval, so a quiet peer that has choked us is not dropped.
+const IDLE_PEER_TIMEOUT: Duration = Duration::from_secs(150);
 
 #[derive(Debug)]
 pub enum WriterRequest {
@@ -476,8 +482,19 @@ impl<H: PeerConnectionHandler> PeerConnection<H> {
         };
 
         let reader = async move {
+            let mut last_message_at = tokio::time::Instant::now();
             loop {
-                let message = read_buf.read_message(&mut read, rwtimeout).await?;
+                let message = match read_buf.read_message(&mut read, rwtimeout).await {
+                    Ok(message) => message,
+                    Err(Error::Timeout(_))
+                        if !self.handler.is_waiting_for_data()
+                            && last_message_at.elapsed() < IDLE_PEER_TIMEOUT =>
+                    {
+                        continue;
+                    }
+                    Err(e) => return Err(e),
+                };
+                last_message_at = tokio::time::Instant::now();
                 trace!("received: {:?}", &message);
 
                 tokio::task::yield_now().await;

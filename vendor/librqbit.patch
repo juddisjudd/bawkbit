@@ -1,6 +1,6 @@
 diff -ru a/src/lib.rs b/src/lib.rs
---- a/src/lib.rs	2026-11-21 14:18:19.077145200 -0800
-+++ b/src/lib.rs	2026-11-21 14:18:19.195800000 -0800
+--- a/src/lib.rs	2026-12-01 10:31:08.939497000 -0800
++++ b/src/lib.rs	2026-12-01 10:31:09.008362900 -0800
 @@ -100,6 +100,7 @@
      ManagedTorrent, ManagedTorrentShared, ManagedTorrentState, TorrentMetadata, TorrentStats,
      TorrentStatsState,
@@ -10,8 +10,8 @@ diff -ru a/src/lib.rs b/src/lib.rs
  
  pub use buffers::*;
 diff -ru a/src/limits.rs b/src/limits.rs
---- a/src/limits.rs	2026-11-21 14:18:18.871996300 -0800
-+++ b/src/limits.rs	2026-11-21 14:18:19.194799200 -0800
+--- a/src/limits.rs	2026-12-01 10:31:08.922431400 -0800
++++ b/src/limits.rs	2026-12-01 10:31:09.006828100 -0800
 @@ -12,6 +12,9 @@
      pub download_bps: Option<NonZeroU32>,
  }
@@ -32,9 +32,48 @@ diff -ru a/src/limits.rs b/src/limits.rs
      }
  
      fn new(bps: Option<NonZeroU32>) -> Self {
+diff -ru a/src/peer_connection.rs b/src/peer_connection.rs
+--- a/src/peer_connection.rs	2026-12-01 10:31:08.909395200 -0800
++++ b/src/peer_connection.rs	2026-12-01 10:31:09.006828100 -0800
+@@ -55,8 +55,14 @@
+     fn client_name_and_version(&self) -> &str {
+         crate::client_name_and_version()
+     }
++    fn is_waiting_for_data(&self) -> bool {
++        true
++    }
+ }
+ 
++// Longer than the two-minute keep-alive interval, so a quiet peer that has choked us is not dropped.
++const IDLE_PEER_TIMEOUT: Duration = Duration::from_secs(150);
++
+ #[derive(Debug)]
+ pub enum WriterRequest {
+     Message(Message<'static>),
+@@ -476,8 +482,19 @@
+         };
+ 
+         let reader = async move {
++            let mut last_message_at = tokio::time::Instant::now();
+             loop {
+-                let message = read_buf.read_message(&mut read, rwtimeout).await?;
++                let message = match read_buf.read_message(&mut read, rwtimeout).await {
++                    Ok(message) => message,
++                    Err(Error::Timeout(_))
++                        if !self.handler.is_waiting_for_data()
++                            && last_message_at.elapsed() < IDLE_PEER_TIMEOUT =>
++                    {
++                        continue;
++                    }
++                    Err(e) => return Err(e),
++                };
++                last_message_at = tokio::time::Instant::now();
+                 trace!("received: {:?}", &message);
+ 
+                 tokio::task::yield_now().await;
 diff -ru a/src/session.rs b/src/session.rs
---- a/src/session.rs	2026-11-21 14:18:18.737337200 -0800
-+++ b/src/session.rs	2026-11-21 14:18:19.194799200 -0800
+--- a/src/session.rs	2026-12-01 10:31:08.910898400 -0800
++++ b/src/session.rs	2026-12-01 10:31:09.006828100 -0800
 @@ -6,7 +6,7 @@
      path::{Component, Path, PathBuf},
      sync::{
@@ -125,8 +164,8 @@ diff -ru a/src/session.rs b/src/session.rs
  
          let initial_peers_rx = if initial_peers.is_empty() {
 diff -ru a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
---- a/src/torrent_state/live/mod.rs	2026-11-21 14:18:18.944523000 -0800
-+++ b/src/torrent_state/live/mod.rs	2026-11-21 14:18:19.179791800 -0800
+--- a/src/torrent_state/live/mod.rs	2026-12-01 10:31:08.931482600 -0800
++++ b/src/torrent_state/live/mod.rs	2026-12-01 10:31:08.991331100 -0800
 @@ -104,7 +104,7 @@
          PeerRx, PeerState, PeerTx, RemoveInflightRequestResult,
          stats::{
@@ -190,7 +229,19 @@ diff -ru a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
                  .collect(),
          }
      }
-@@ -1711,6 +1725,12 @@
+@@ -1145,6 +1159,11 @@
+         Ok(())
+     }
+ 
++    fn is_waiting_for_data(&self) -> bool {
++        self.requested_inflight_count()
++            .is_some_and(|requested| requested > 0)
++    }
++
+     fn on_uploaded_bytes(&self, bytes: u32) {
+         self.counters
+             .uploaded_bytes
+@@ -1711,6 +1730,12 @@
                      .prepare_for_download(NonZeroU32::new(request.length).unwrap())
                      .await?;
  
@@ -204,8 +255,8 @@ diff -ru a/src/torrent_state/live/mod.rs b/src/torrent_state/live/mod.rs
                      session
                          .ratelimits
 diff -ru a/src/torrent_state/live/peer/stats/snapshot.rs b/src/torrent_state/live/peer/stats/snapshot.rs
---- a/src/torrent_state/live/peer/stats/snapshot.rs	2026-11-21 14:18:18.927990800 -0800
-+++ b/src/torrent_state/live/peer/stats/snapshot.rs	2026-11-21 14:18:19.178786300 -0800
+--- a/src/torrent_state/live/peer/stats/snapshot.rs	2026-12-01 10:31:08.930479800 -0800
++++ b/src/torrent_state/live/peer/stats/snapshot.rs	2026-12-01 10:31:08.990330700 -0800
 @@ -29,6 +29,8 @@
      pub state: &'static str,
      pub conn_kind: Option<ConnectionKind>,
@@ -236,8 +287,8 @@ diff -ru a/src/torrent_state/live/peer/stats/snapshot.rs b/src/torrent_state/liv
              state: state.name(),
              conn_kind: match state {
 diff -ru a/src/torrent_state/mod.rs b/src/torrent_state/mod.rs
---- a/src/torrent_state/mod.rs	2026-11-21 14:18:18.952031800 -0800
-+++ b/src/torrent_state/mod.rs	2026-11-21 14:18:19.182792900 -0800
+--- a/src/torrent_state/mod.rs	2026-12-01 10:31:08.931482600 -0800
++++ b/src/torrent_state/mod.rs	2026-12-01 10:31:08.995259200 -0800
 @@ -10,7 +10,7 @@
  use std::path::{Path, PathBuf};
  use std::sync::Arc;
